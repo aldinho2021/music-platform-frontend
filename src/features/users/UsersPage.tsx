@@ -1,21 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { usersApi, type User } from "../../shared/api/usersApi";
+import ConfirmModal from "../../components/ConfirmModal";
 
 type ToastType = "success" | "error" | "info";
+type UsersPageProps = { addToast: (message: string, type?: ToastType) => void };
+type UserForm = { username: string; email: string };
 
-type UsersPageProps = {
-  addToast: (message: string, type?: ToastType) => void;
-};
-
-type UserForm = {
-  username: string;
-  email: string;
-};
-
-const initialForm: UserForm = {
-  username: "",
-  email: "",
-};
+const initialForm: UserForm = { username: "", email: "" };
 
 export default function UsersPage({ addToast }: UsersPageProps) {
   const [users, setUsers] = useState<User[]>([]);
@@ -23,6 +14,9 @@ export default function UsersPage({ addToast }: UsersPageProps) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState<UserForm>(initialForm);
 
   const loadUsers = async () => {
     try {
@@ -38,10 +32,7 @@ export default function UsersPage({ addToast }: UsersPageProps) {
   };
 
   useEffect(() => {
-    const loadData = async () => {
-      await loadUsers();
-    };
-    void loadData();
+    void (async () => { await loadUsers(); })();
   }, []);
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -61,16 +52,32 @@ export default function UsersPage({ addToast }: UsersPageProps) {
     }
   };
 
-  const onDelete = async (id?: number) => {
-    if (!id) return;
+  const onConfirmDelete = async () => {
+    if (!deleteId) return;
     try {
-      setError("");
-      await usersApi.deleteUser(id);
+      await usersApi.deleteUser(deleteId);
       addToast("Usuario eliminado", "success");
+      setDeleteId(null);
       await loadUsers();
     } catch {
-      setError("No se pudo eliminar el usuario.");
       addToast("Error al eliminar usuario", "error");
+      setDeleteId(null);
+    }
+  };
+
+  const startEdit = (u: User) => {
+    setEditId(u.id ?? null);
+    setEditForm({ username: u.username, email: u.email });
+  };
+
+  const onSaveEdit = async (id: number) => {
+    try {
+      await usersApi.updateUser(id, editForm);
+      addToast("Usuario actualizado", "success");
+      setEditId(null);
+      await loadUsers();
+    } catch {
+      addToast("Error al actualizar usuario", "error");
     }
   };
 
@@ -83,18 +90,14 @@ export default function UsersPage({ addToast }: UsersPageProps) {
           <input
             placeholder="Username"
             value={form.username}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, username: e.target.value }))
-            }
+            onChange={(e) => setForm((prev) => ({ ...prev, username: e.target.value }))}
             required
           />
           <input
             type="email"
             placeholder="Email"
             value={form.email}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, email: e.target.value }))
-            }
+            onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
             required
           />
           <button className="btn-primary" type="submit" disabled={saving}>
@@ -119,29 +122,64 @@ export default function UsersPage({ addToast }: UsersPageProps) {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.id}</td>
-                  <td>{u.username}</td>
-                  <td>{u.email}</td>
-                  <td>
-                    <button
-                      className="btn-danger"
-                      onClick={() => void onDelete(u.id)}
-                    >
-                      Eliminar
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {users.map((u) =>
+                editId === u.id ? (
+                  <tr key={u.id}>
+                    <td>{u.id}</td>
+                    <td>
+                      <input
+                        className="edit-input"
+                        value={editForm.username}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, username: e.target.value }))}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="edit-input"
+                        type="email"
+                        value={editForm.email}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, email: e.target.value }))}
+                      />
+                    </td>
+                    <td style={{ display: "flex", gap: 6 }}>
+                      <button className="btn-primary btn-sm" onClick={() => void onSaveEdit(u.id!)}>
+                        Guardar
+                      </button>
+                      <button className="btn-secondary btn-sm" onClick={() => setEditId(null)}>
+                        Cancelar
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={u.id}>
+                    <td>{u.id}</td>
+                    <td>{u.username}</td>
+                    <td>{u.email}</td>
+                    <td style={{ display: "flex", gap: 6 }}>
+                      <button className="btn-primary btn-sm" onClick={() => startEdit(u)}>
+                        Editar
+                      </button>
+                      <button className="btn-danger btn-sm" onClick={() => setDeleteId(u.id ?? null)}>
+                        Eliminar
+                      </button>
+                    </td>
+                  </tr>
+                )
+              )}
               {users.length === 0 && (
-                <tr>
-                  <td colSpan={4}>No hay usuarios aún.</td>
-                </tr>
+                <tr><td colSpan={4}>No hay usuarios aún.</td></tr>
               )}
             </tbody>
           </table>
         </div>
+      )}
+
+      {deleteId !== null && (
+        <ConfirmModal
+          message="¿Seguro que quieres eliminar este usuario?"
+          onConfirm={() => void onConfirmDelete()}
+          onCancel={() => setDeleteId(null)}
+        />
       )}
     </main>
   );
