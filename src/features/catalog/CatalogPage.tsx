@@ -1,6 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { catalogApi, type CatalogItem } from "../../shared/api/catalogApi";
 
+type ToastType = "success" | "error" | "info";
+
+type CatalogPageProps = {
+  addToast: (message: string, type?: ToastType) => void;
+};
+
 type CatalogForm = {
   title: string;
   author: string;
@@ -15,7 +21,7 @@ const initialForm: CatalogForm = {
   year: new Date().getFullYear(),
 };
 
-export default function CatalogPage() {
+export default function CatalogPage({ addToast }: CatalogPageProps) {
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [form, setForm] = useState<CatalogForm>(initialForm);
   const [loading, setLoading] = useState(false);
@@ -35,12 +41,12 @@ export default function CatalogPage() {
     }
   };
 
-    useEffect(() => {
+  useEffect(() => {
     const loadData = async () => {
-        await loadCatalog();
+      await loadCatalog();
     };
     void loadData();
-    }, []);
+  }, []);
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -49,9 +55,11 @@ export default function CatalogPage() {
       setError("");
       await catalogApi.createCatalogItem(form);
       setForm(initialForm);
+      addToast("Item creado correctamente", "success");
       await loadCatalog();
     } catch {
       setError("No se pudo crear item de catalogo.");
+      addToast("Error al crear item", "error");
     } finally {
       setSaving(false);
     }
@@ -62,77 +70,102 @@ export default function CatalogPage() {
     try {
       setError("");
       await catalogApi.deleteCatalogItem(id);
+      addToast("Item eliminado", "success");
       await loadCatalog();
     } catch {
       setError("No se pudo eliminar item.");
+      addToast("Error al eliminar item", "error");
     }
   };
 
   return (
-    <main style={{ padding: 24, maxWidth: 1000, margin: "0 auto" }}>
+    <main className="card">
       <h1>Catalogo</h1>
 
-      <form onSubmit={onSubmit} style={{ display: "grid", gap: 8, marginBottom: 16 }}>
-        <input
-          placeholder="Titulo"
-          value={form.title}
-          onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
-          required
-        />
-        <input
-          placeholder="Autor"
-          value={form.author}
-          onChange={(e) => setForm((prev) => ({ ...prev, author: e.target.value }))}
-          required
-        />
-        <input
-          placeholder="Genero"
-          value={form.genre}
-          onChange={(e) => setForm((prev) => ({ ...prev, genre: e.target.value }))}
-          required
-        />
-        <input
-          type="number"
-          placeholder="Year"
-          value={form.year}
-          onChange={(e) => setForm((prev) => ({ ...prev, year: Number(e.target.value) }))}
-          required
-        />
-        <button type="submit" disabled={saving}>
-          {saving ? "Guardando..." : "Crear"}
-        </button>
+      <form onSubmit={onSubmit}>
+        <div className="form-row">
+          <input
+            placeholder="Titulo"
+            value={form.title}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, title: e.target.value }))
+            }
+            required
+          />
+          <input
+            placeholder="Autor"
+            value={form.author}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, author: e.target.value }))
+            }
+            required
+          />
+          <input
+            placeholder="Genero"
+            value={form.genre}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, genre: e.target.value }))
+            }
+            required
+          />
+          <input
+            type="number"
+            placeholder="Year"
+            value={form.year}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, year: Number(e.target.value) }))
+            }
+            required
+          />
+          <button className="btn-primary" type="submit" disabled={saving}>
+            {saving ? "Guardando..." : "Crear"}
+          </button>
+        </div>
       </form>
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      {error && <p className="message-error">{error}</p>}
+
       {loading ? (
         <p>Cargando...</p>
       ) : (
-        <table width="100%" cellPadding={8} style={{ borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <th align="left">ID</th>
-              <th align="left">Titulo</th>
-              <th align="left">Autor</th>
-              <th align="left">Genero</th>
-              <th align="left">Year</th>
-              <th align="left">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id}>
-                <td>{i.id}</td>
-                <td>{i.title}</td>
-                <td>{i.author}</td>
-                <td>{i.genre}</td>
-                <td>{i.year}</td>
-                <td>
-                  <button onClick={() => void onDelete(i.id)}>Eliminar</button>
-                </td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Titulo</th>
+                <th>Autor</th>
+                <th>Genero</th>
+                <th>Year</th>
+                <th>Acciones</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.id}</td>
+                  <td>{i.title}</td>
+                  <td>{i.author}</td>
+                  <td>{i.genre}</td>
+                  <td>{i.year}</td>
+                  <td>
+                    <button
+                      className="btn-danger"
+                      onClick={() => void onDelete(i.id)}
+                    >
+                      Eliminar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {items.length === 0 && (
+                <tr>
+                  <td colSpan={6}>No hay items en catalogo.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
     </main>
   );

@@ -1,6 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { usersApi, type User } from "../../shared/api/usersApi";
 
+type ToastType = "success" | "error" | "info";
+
+type UsersPageProps = {
+  addToast: (message: string, type?: ToastType) => void;
+};
+
 type UserForm = {
   username: string;
   email: string;
@@ -11,7 +17,7 @@ const initialForm: UserForm = {
   email: "",
 };
 
-export default function UsersPage() {
+export default function UsersPage({ addToast }: UsersPageProps) {
   const [users, setUsers] = useState<User[]>([]);
   const [form, setForm] = useState<UserForm>(initialForm);
   const [loading, setLoading] = useState(false);
@@ -30,6 +36,7 @@ export default function UsersPage() {
       setLoading(false);
     }
   };
+
   useEffect(() => {
     const loadData = async () => {
       await loadUsers();
@@ -44,9 +51,11 @@ export default function UsersPage() {
       setError("");
       await usersApi.createUser(form);
       setForm(initialForm);
+      addToast("Usuario creado correctamente", "success");
       await loadUsers();
     } catch {
       setError("No se pudo crear el usuario.");
+      addToast("Error al crear usuario", "error");
     } finally {
       setSaving(false);
     }
@@ -57,61 +66,82 @@ export default function UsersPage() {
     try {
       setError("");
       await usersApi.deleteUser(id);
+      addToast("Usuario eliminado", "success");
       await loadUsers();
     } catch {
       setError("No se pudo eliminar el usuario.");
+      addToast("Error al eliminar usuario", "error");
     }
   };
 
   return (
-    <main style={{ padding: 24, maxWidth: 900, margin: "0 auto" }}>
+    <main className="card">
       <h1>Usuarios</h1>
 
-      <form onSubmit={onSubmit} style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        <input
-          placeholder="Nombre"
-          value={form.username}
-          onChange={(e) => setForm((prev) => ({ ...prev, username: e.target.value }))}
-          required
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          value={form.email}
-          onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
-          required
-        />
-        <button type="submit" disabled={saving}>
-          {saving ? "Guardando..." : "Crear"}
-        </button>
+      <form onSubmit={onSubmit}>
+        <div className="form-row">
+          <input
+            placeholder="Username"
+            value={form.username}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, username: e.target.value }))
+            }
+            required
+          />
+          <input
+            type="email"
+            placeholder="Email"
+            value={form.email}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, email: e.target.value }))
+            }
+            required
+          />
+          <button className="btn-primary" type="submit" disabled={saving}>
+            {saving ? "Guardando..." : "Crear"}
+          </button>
+        </div>
       </form>
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      {error && <p className="message-error">{error}</p>}
+
       {loading ? (
         <p>Cargando...</p>
       ) : (
-        <table width="100%" cellPadding={8} style={{ borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <th align="left">ID</th>
-              <th align="left">Nombre</th>
-              <th align="left">Email</th>
-              <th align="left">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.id}</td>
-                <td>{u.username}</td>
-                <td>{u.email}</td>
-                <td>
-                  <button onClick={() => void onDelete(u.id)}>Eliminar</button>
-                </td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Acciones</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.id}</td>
+                  <td>{u.username}</td>
+                  <td>{u.email}</td>
+                  <td>
+                    <button
+                      className="btn-danger"
+                      onClick={() => void onDelete(u.id)}
+                    >
+                      Eliminar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {users.length === 0 && (
+                <tr>
+                  <td colSpan={4}>No hay usuarios aún.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
     </main>
   );
